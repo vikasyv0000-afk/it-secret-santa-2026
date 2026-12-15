@@ -115,7 +115,8 @@ function draw() {
   } while (to.some((t, i) => t === NAMES[i]));
   return NAMES.map((from, i) => ({ from, to: to[i] }));
 }
-const linkFor = p => location.href.split("#")[0] + "#g=" + enc({ f: p.from, t: p.to });
+const BASE = "https://vikasyv0000-afk.github.io/it-secret-santa-2026/";
+const linkFor = p => BASE + "#g=" + enc({ f: p.from, t: p.to });
 
 const $ = id => document.getElementById(id);
 const hash = location.hash.match(/^#g=(.+)$/);

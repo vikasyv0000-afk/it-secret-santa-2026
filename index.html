@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IT Team Secret Santa 2026</title>
+<style>
+  :root { --red:#b3202a; --green:#1e6b3a; --gold:#e8b84a; --cream:#fffaf0; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; font-family:"Segoe UI",Arial,sans-serif; color:#222;
+    background: radial-gradient(circle at 50% -20%, #2b8a52 0%, #14502c 45%, #0c3520 100%); overflow-x:hidden; }
+  #snow { position:fixed; inset:0; pointer-events:none; z-index:0; }
+  main { position:relative; z-index:1; max-width:760px; margin:0 auto; padding:28px 16px 60px; text-align:center; }
+  .lights { height:14px; margin:-28px -16px 18px; background:
+    radial-gradient(circle at 10px 7px, var(--red) 5px, transparent 6px) 0 0/40px 14px repeat-x,
+    radial-gradient(circle at 30px 7px, var(--gold) 5px, transparent 6px) 0 0/40px 14px repeat-x; animation: blink 1.6s infinite alternate; }
+  @keyframes blink { from{opacity:.55} to{opacity:1} }
+  .org { color:#cfeedd; letter-spacing:3px; font-size:.8rem; font-weight:600; }
+  h1 { font-family:Georgia,serif; color:#fff; margin:6px 0 4px; font-size:clamp(1.6rem,5vw,2.4rem); text-shadow:0 2px 6px #0006; }
+  .sub { color:#e6f5ec; margin-bottom:22px; }
+  .card { background:var(--cream); border-radius:16px; padding:24px 20px; box-shadow:0 10px 30px #0006; border-top:6px solid var(--red); }
+  button, .btn { font:inherit; font-weight:700; border:0; border-radius:999px; padding:12px 26px; cursor:pointer;
+    background:var(--red); color:#fff; box-shadow:0 3px 0 #7d1219; text-decoration:none; display:inline-block; }
+  button:active { transform:translateY(2px); box-shadow:0 1px 0 #7d1219; }
+  button.green { background:var(--green); box-shadow:0 3px 0 #124626; }
+  button.ghost { background:#fff; color:var(--red); box-shadow:inset 0 0 0 2px var(--red); }
+  button.small { padding:6px 14px; font-size:.85rem; box-shadow:none; }
+  table { width:100%; border-collapse:collapse; margin:18px 0; text-align:left; }
+  th { color:var(--green); font-size:.8rem; letter-spacing:1px; text-transform:uppercase; }
+  td, th { padding:9px 8px; border-bottom:1px dashed #cdbf9d; }
+  td.to { font-weight:700; color:var(--red); }
+  .blur td.to { filter:blur(7px); user-select:none; }
+  .row-actions { display:flex; gap:6px; flex-wrap:wrap; }
+  .toolbar { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+  .note { font-size:.85rem; color:#6b5d3e; margin-top:14px; }
+  /* reveal */
+  .gift { font-size:6rem; cursor:pointer; display:inline-block; animation:bounce 1.3s infinite; user-select:none; }
+  @keyframes bounce { 0%,100%{transform:translateY(0) rotate(-3deg)} 50%{transform:translateY(-14px) rotate(3deg)} }
+  .result { display:none; }
+  .result .name { font-family:Georgia,serif; font-size:clamp(2rem,9vw,3.2rem); font-weight:700; color:var(--red); margin:10px 0; animation:pop .6s both; }
+  @keyframes pop { from{transform:scale(.2);opacity:0} to{transform:scale(1);opacity:1} }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<canvas id="snow"></canvas>
+<main>
+  <div class="lights"></div>
+  <div class="org">BELGIAN WAFFLE CO &middot; IT DEPARTMENT</div>
+  <h1>🎄 IT Team &ndash; Secret Santa 2026 🎅</h1>
+  <div class="sub">Pick a name, keep it secret, spread the Christmas cheer! 🎁</div>
+
+  <!-- Participant view -->
+  <section id="viewer" class="card hidden">
+    <p>Hello <b id="who"></b>! 👋</p>
+    <div id="giftWrap">
+      <div class="gift" id="gift" role="button" tabindex="0" aria-label="Open your gift">🎁</div>
+      <p>Make sure nobody is watching, then tap the gift!</p>
+    </div>
+    <div class="result" id="result">
+      <p>You are Secret Santa for…</p>
+      <div class="name" id="target"></div>
+      <p>🤫 Keep it a secret until the gift exchange!</p>
+    </div>
+  </section>
+
+  <!-- SPOC view -->
+  <section id="admin" class="card hidden">
+    <h2 style="margin-top:0;color:var(--green)">🎅 SPOC Control Room</h2>
+    <p>Draw once, then send each person <b>their own link</b>. Only you can see the full list below.</p>
+    <div class="toolbar">
+      <button id="drawBtn">🎲 Draw Names</button>
+      <button id="toggleBtn" class="green hidden">👁 Show / Hide Results</button>
+      <button id="copyAllBtn" class="ghost hidden">📋 Copy All Links</button>
+    </div>
+    <table id="tbl" class="blur hidden">
+      <thead><tr><th>Giver</th><th>Gets</th><th>Send link</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div class="note">The draw is saved in this browser. Everyone gets exactly one name, nobody gets themselves, and there are no duplicates.
+      Redrawing creates new links &mdash; the old ones would still show the old result, so redraw only before sending.</div>
+  </section>
+</main>
+
+<script>
+const NAMES = ["Onkar Chavan","Akshay Jambhulkar","Krupa Sarwankar","Nikhil Gaikar","Shriniwas Kandlapalli",
+  "Vimal Vishwakarma","Zulkarnain Ansari","Vikas Yadav","Fazlurrahman","Chirag Jain","Kalpesh Chauhan",
+  "Karan Arora","Faijan Attar","Asadul Sekh"];
+const KEY = "bwc-santa-2026", STORE = "bwc-santa-draw-v1";
+
+// --- tiny obfuscation so the name isn't readable in the URL ---
+function enc(obj) {
+  const b = new TextEncoder().encode(JSON.stringify(obj));
+  const x = b.map((v,i) => v ^ KEY.charCodeAt(i % KEY.length));
+  return btoa(String.fromCharCode(...x)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+function dec(s) {
+  const bin = atob(s.replace(/-/g,"+").replace(/_/g,"/"));
+  const b = Uint8Array.from(bin, c => c.charCodeAt(0)).map((v,i) => v ^ KEY.charCodeAt(i % KEY.length));
+  return JSON.parse(new TextDecoder().decode(b));
+}
+
+// --- Uniformly random derangement: every valid assignment (nobody gets themself, no duplicates)
+// is equally likely. Unbiased crypto randomness + Fisher-Yates, retried until nobody has themself. ---
+function randInt(n) { // unbiased 0..n-1 using rejection sampling
+  const lim = Math.floor(0x100000000 / n) * n, a = new Uint32Array(1);
+  do { crypto.getRandomValues(a); } while (a[0] >= lim);
+  return a[0] % n;
+}
+function draw() {
+  let to;
+  do {
+    to = NAMES.slice();
+    for (let i = to.length - 1; i > 0; i--) { const j = randInt(i + 1); [to[i], to[j]] = [to[j], to[i]]; }
+  } while (to.some((t, i) => t === NAMES[i]));
+  return NAMES.map((from, i) => ({ from, to: to[i] }));
+}
+const linkFor = p => location.href.split("#")[0] + "#g=" + enc({ f: p.from, t: p.to });
+
+const $ = id => document.getElementById(id);
+const hash = location.hash.match(/^#g=(.+)$/);
+
+if (hash) {
+  let data; try { data = dec(hash[1]); } catch (e) {}
+  if (!data) { document.body.insertAdjacentHTML("beforeend", "<p style='color:#fff;text-align:center'>Invalid link. Please ask your SPOC for a fresh one.</p>"); }
+  else {
+    $("viewer").classList.remove("hidden");
+    $("who").textContent = data.f; $("target").textContent = data.t;
+    const open = () => { $("giftWrap").classList.add("hidden"); $("result").style.display = "block"; burst(); };
+    $("gift").onclick = open;
+    $("gift").onkeydown = e => { if (e.key === "Enter" || e.key === " ") open(); };
+  }
+} else {
+  $("admin").classList.remove("hidden");
+  let pairs = JSON.parse(localStorage.getItem(STORE) || "null");
+  const render = () => {
+    if (!pairs) return;
+    ["toggleBtn","copyAllBtn","tbl"].forEach(i => $(i).classList.remove("hidden"));
+    $("drawBtn").textContent = "🔄 Redraw";
+    const tb = $("tbl").tBodies[0]; tb.innerHTML = "";
+    pairs.forEach(p => {
+      const url = linkFor(p), tr = tb.insertRow();
+      tr.insertCell().textContent = p.from;
+      const t = tr.insertCell(); t.className = "to"; t.textContent = p.to;
+      const a = tr.insertCell(); a.innerHTML = '<div class="row-actions"></div>';
+      const c = document.createElement("button"); c.className = "small ghost"; c.textContent = "Copy link";
+      c.onclick = () => navigator.clipboard.writeText(url).then(() => { c.textContent = "Copied ✓"; setTimeout(() => c.textContent = "Copy link", 1500); });
+      const w = document.createElement("a"); w.className = "btn small green"; w.textContent = "WhatsApp"; w.target = "_blank";
+      w.href = "https://wa.me/?text=" + encodeURIComponent(`🎅 Hi ${p.from}! Your IT Team Secret Santa 2026 link (keep it private): ${url}`);
+      a.firstChild.append(c, w);
+    });
+  };
+  $("drawBtn").onclick = () => {
+    if (pairs && !confirm("Redraw all names? Links you already sent will no longer match.")) return;
+    pairs = draw(); localStorage.setItem(STORE, JSON.stringify(pairs)); render(); burst();
+  };
+  $("toggleBtn").onclick = () => $("tbl").classList.toggle("blur");
+  $("copyAllBtn").onclick = () => {
+    const txt = pairs.map(p => `${p.from}: ${linkFor(p)}`).join("\n");
+    navigator.clipboard.writeText(txt).then(() => { $("copyAllBtn").textContent = "Copied ✓"; setTimeout(() => $("copyAllBtn").textContent = "📋 Copy All Links", 1500); });
+  };
+  render();
+}
+
+// --- snow + confetti ---
+const cv = $("snow"), cx = cv.getContext("2d"); let flakes = [], conf = [];
+function size() { cv.width = innerWidth; cv.height = innerHeight; } size(); addEventListener("resize", size);
+for (let i = 0; i < 70; i++) flakes.push({ x: Math.random()*innerWidth, y: Math.random()*innerHeight, r: 1+Math.random()*3, s: .4+Math.random()*1.1, d: Math.random()*6 });
+function burst() { for (let i = 0; i < 120; i++) conf.push({ x: innerWidth/2, y: innerHeight/3, vx: (Math.random()-.5)*12, vy: -Math.random()*10, c: ["#b3202a","#e8b84a","#fff","#2ea35c"][i%4], l: 90 }); }
+(function loop() {
+  cx.clearRect(0, 0, cv.width, cv.height);
+  cx.fillStyle = "rgba(255,255,255,.85)";
+  flakes.forEach(f => { f.y += f.s; f.x += Math.sin((f.d += .01)) * .5; if (f.y > cv.height) { f.y = -5; f.x = Math.random()*cv.width; }
+    cx.beginPath(); cx.arc(f.x, f.y, f.r, 0, 7); cx.fill(); });
+  conf = conf.filter(c => c.l-- > 0);
+  conf.forEach(c => { c.x += c.vx; c.y += c.vy; c.vy += .35; cx.fillStyle = c.c; cx.fillRect(c.x, c.y, 7, 4); });
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

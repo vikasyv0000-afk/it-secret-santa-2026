@@ -65,6 +65,16 @@
   </section>
 
   <!-- SPOC view -->
+  <!-- PIN gate -->
+  <section id="gate" class="card hidden">
+    <h2 style="margin-top:0;color:var(--green)">🔒 SPOC Access</h2>
+    <p>Enter the PIN to continue.</p>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN"
+      style="font:inherit;font-size:1.2rem;padding:10px 14px;border-radius:999px;border:2px solid var(--green);text-align:center;width:220px">
+    <div style="margin-top:14px"><button id="pinBtn">Unlock</button></div>
+    <div id="pinErr" class="note" style="color:var(--red);font-weight:700"></div>
+  </section>
+
   <section id="admin" class="card hidden">
     <h2 style="margin-top:0;color:var(--green)">🎅 SPOC Control Room</h2>
     <p>Draw once, then send each person <b>their own link</b>. Only you can see the full list below.</p>
@@ -132,6 +142,21 @@ if (hash) {
     $("gift").onkeydown = e => { if (e.key === "Enter" || e.key === " ") open(); };
   }
 } else {
+  const PIN_HASH = "02cc700e424cd85cd671b9d309365325aeabbf512a864f0ae0639e69770bcbaa";
+  const sha = async t => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, "0")).join("");
+  const tryPin = async v => (await sha("bwc-santa-pin:" + v)) === PIN_HASH;
+  const unlock = () => { $("gate").classList.add("hidden"); startAdmin(); };
+  (async () => {
+    if (sessionStorage.getItem("bwc-ok") === PIN_HASH) return unlock();
+    $("gate").classList.remove("hidden");
+    const go = async () => {
+      if (await tryPin($("pin").value.trim())) { sessionStorage.setItem("bwc-ok", PIN_HASH); unlock(); }
+      else { $("pinErr").textContent = "Wrong PIN"; $("pin").value = ""; }
+    };
+    $("pinBtn").onclick = go; $("pin").onkeydown = e => { if (e.key === "Enter") go(); };
+  })();
+}
+function startAdmin() {
   $("admin").classList.remove("hidden");
   let pairs = JSON.parse(localStorage.getItem(STORE) || "null");
   const render = () => {
